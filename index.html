@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barman V4 - Firmware Installer</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #090b10; color: #f0f0f0; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
+        .container { background-color: #12151c; padding: 40px; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.8); max-width: 600px; width: 100%; text-align: center; border: 1px solid #2a2f3a; }
+        h1 { color: #fff; margin-bottom: 6px; font-weight: 800; letter-spacing: 1px; }
+        h1 span { color: #F2493B; }
+        p { line-height: 1.5; color: #aab0be; font-size: 1.05em; margin-bottom: 25px; }
+        .button-group { display: flex; gap: 15px; flex-direction: column; }
+        .firmware-card { background: #181c25; border: 1px solid #2a2f3a; border-radius: 12px; padding: 18px; text-align: left; }
+        .firmware-card.current { border-color: #2EE6A6; box-shadow: 0 0 18px rgba(46, 230, 166, 0.12); }
+        .firmware-card h2 { margin: 0 0 8px; color: #fff; font-size: 1.2em; }
+        .firmware-card p { margin: 0 0 14px; font-size: 0.92em; color: #aab0be; }
+        .version-badge { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 999px; background: #2EE6A6; color: #090b10; font-size: 0.68em; font-weight: 700; vertical-align: middle; }
+        button { border: none; padding: 15px 30px; font-size: 1.1em; font-weight: bold; border-radius: 10px; cursor: pointer; transition: 0.3s; width: 100%; }
+        .btn-update { background-color: #2EE6A6; color: #090b10; }
+        .btn-update:hover { box-shadow: 0 0 15px rgba(46, 230, 166, 0.45); }
+        .btn-install { background-color: #F2493B; color: #fff; }
+        .btn-install:hover { box-shadow: 0 0 15px rgba(242, 73, 59, 0.45); }
+        button:disabled { background-color: #444 !important; color: #888 !important; cursor: not-allowed; box-shadow: none !important; }
+        .hint { font-size: 0.85em; color: #7d8494; margin: 22px 0 0; }
+        #console { background-color: #000; color: #2EE6A6; font-family: 'Courier New', Courier, monospace; text-align: left; padding: 15px; border-radius: 8px; margin-top: 25px; height: 200px; overflow-y: auto; font-size: 0.9em; white-space: pre-wrap; display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>BARMAN <span>V4</span> Installer</h1>
+        <p>Connect the ESP32 with a USB data cable and choose the installation type.</p>
+
+        <div class="button-group">
+            <div class="firmware-card current">
+                <h2>Firmware V4.1.0 <span class="version-badge">LATEST</span></h2>
+                <p>Update an existing Barman V4. Keeps Wi-Fi settings, calibration, preferences and statistics.</p>
+                <button id="updateBtn" class="btn-update">UPDATE TO V4.1.0</button>
+            </div>
+
+            <div class="firmware-card">
+                <h2>First installation — V4.1.0</h2>
+                <p>For a new or blank ESP32. This erases Wi-Fi settings, calibration, preferences and statistics.</p>
+                <button id="installBtn" class="btn-install">FIRST INSTALL V4.1.0</button>
+            </div>
+        </div>
+        <p class="hint">Works in Chrome or Edge on a computer (Web Serial). Firefox and Safari are not supported.</p>
+        <div id="console"></div>
+    </div>
+
+    <script type="module">
+        import { Transport, ESPLoader } from "https://cdn.jsdelivr.net/npm/esptool-js@0.5.4/+esm";
+
+        const updateBtn = document.getElementById('updateBtn');
+        const installBtn = document.getElementById('installBtn');
+        const flashButtons = [updateBtn, installBtn];
+        const consoleDiv = document.getElementById('console');
+
+        if (!('serial' in navigator)) {
+            flashButtons.forEach(button => button.disabled = true);
+            consoleDiv.style.display = 'block';
+            consoleDiv.innerHTML = "This browser does not support Web Serial. Please open this page in Chrome or Edge on a computer.\n";
+        }
+
+        function log(message) {
+            consoleDiv.style.display = 'block';
+            consoleDiv.innerHTML += message + "\n";
+            consoleDiv.scrollTop = consoleDiv.scrollHeight;
+        }
+
+        const terminal = {
+            clean: () => { consoleDiv.innerHTML = ""; },
+            writeLine: (data) => { log(data); },
+            write: (data) => { log(data); }
+        };
+
+        async function startFlash(fileName, offset, isFirstInstall) {
+            if (isFirstInstall) {
+                const confirmMsg = "WARNING: This is for new, blank ESP32 boards only! It will erase all Wi-Fi settings, calibration, and drink stats. Are you sure you want to proceed?";
+                if (!confirm(confirmMsg)) return;
+            }
+
+            flashButtons.forEach(button => button.disabled = true);
+
+            try {
+                const port = await navigator.serial.requestPort();
+                log("Port selected. Connecting to ESP32...");
+
+                const transport = new Transport(port);
+                const loader = new ESPLoader({
+                    transport: transport,
+                    baudrate: 115200,
+                    terminal: terminal
+                });
+
+                await loader.main();
+                log("Connected successfully.");
+
+                log(`Downloading firmware file (${fileName})...`);
+                const response = await fetch(fileName);
+                if (!response.ok) throw new Error(`File ${fileName} not found on server.`);
+
+                const buffer = await response.arrayBuffer();
+                let binaryString = "";
+                const bytes = new Uint8Array(buffer);
+                const len = bytes.byteLength;
+                for (let i = 0; i < len; i++) {
+                    binaryString += String.fromCharCode(bytes[i]);
+                }
+
+                log("Download complete. File size: " + len + " bytes.");
+                log("Starting flash process. DO NOT DISCONNECT!");
+
+                let lastPercent = -1;
+
+                await loader.writeFlash({
+                    fileArray: [{ data: binaryString, address: offset }],
+                    flashSize: 'keep',
+                    flashMode: 'keep',
+                    flashFreq: 'keep',
+                    eraseAll: false,
+                    compress: true,
+                    reportProgress: (fileIndex, written, total) => {
+                        const percent = Math.round((written / total) * 100);
+                        if (percent > lastPercent) {
+                            consoleDiv.innerHTML = consoleDiv.innerHTML.replace(/Flashing: .*\n?$/, '');
+                            log("Flashing: " + percent + "%");
+                            lastPercent = percent;
+                        }
+                    }
+                });
+
+                log("SUCCESS! Firmware written successfully.");
+                log("Please power cycle or replug Barman to start the new version.");
+
+            } catch (error) {
+                log("ERROR: " + error.message);
+                flashButtons.forEach(button => button.disabled = false);
+            }
+        }
+
+        // Application-only update (0x10000) preserves Wi-Fi, calibration, preferences and statistics.
+        updateBtn.onclick = () => startFlash('BarmanV4_1_0.bin', 0x10000, false);
+        // Full image (bootloader + partitions + app) from 0x0 for a blank ESP32.
+        installBtn.onclick = () => startFlash('BarmanV4_merged.bin', 0x0, true);
+    </script>
+</body>
+</html>
