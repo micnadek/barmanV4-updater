@@ -33,15 +33,16 @@
 
         <div class="button-group">
             <div class="firmware-card current">
-                <h2>Firmware V4.1.0 <span class="version-badge">LATEST</span></h2>
+                <h2>Firmware V4.1.1 <span class="version-badge">LATEST</span></h2>
                 <p>Update an existing Barman V4. Keeps Wi-Fi settings, calibration, preferences and statistics.</p>
-                <button id="updateBtn" class="btn-update">UPDATE TO V4.1.0</button>
+                <p class="hint" style="margin:8px 0 14px">New in V4.1.1: more reliable glass detection when the arm stays above a glass &middot; sensor diagnostics screen in EN / DE / PL / IT &middot; larger OK button on the pouring screen</p>
+                <button id="updateBtn" class="btn-update">UPDATE TO V4.1.1</button>
             </div>
 
             <div class="firmware-card">
-                <h2>First installation — V4.1.0</h2>
+                <h2>First installation — V4.1.1</h2>
                 <p>For a new or blank ESP32. This erases Wi-Fi settings, calibration, preferences and statistics.</p>
-                <button id="installBtn" class="btn-install">FIRST INSTALL V4.1.0</button>
+                <button id="installBtn" class="btn-install">FIRST INSTALL V4.1.1</button>
             </div>
         </div>
         <p class="hint">Works in Chrome or Edge on a computer (Web Serial). Firefox and Safari are not supported.</p>
@@ -140,7 +141,7 @@
         }
 
         // Application-only update (0x10000) preserves Wi-Fi, calibration, preferences and statistics.
-        updateBtn.onclick = () => startFlash('BarmanV4_1_0.bin', 0x10000, false);
+        updateBtn.onclick = () => startFlash('BarmanV4_1_1.bin', 0x10000, false);
         // Full image (bootloader + partitions + app) from 0x0 for a blank ESP32.
         installBtn.onclick = () => startFlash('BarmanV4_merged.bin', 0x0, true);
     </script>
