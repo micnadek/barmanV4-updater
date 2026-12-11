@@ -47,11 +47,15 @@
         </div>
         <p class="hint">Works in Chrome or Edge on a computer (Web Serial). Firefox and Safari are not supported.</p>
         <div id="console"></div>
+        <p class="hint" style="font-size:0.75em">Anonymous install counter (GoatCounter, no cookies, no personal data).</p>
     </div>
+    <!-- Licznik wgrań (GoatCounter, bez ciasteczek): wejścia na stronę + zdarzenia po udanym / nieudanym wgraniu -->
+    <script data-goatcounter="https://barman.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 
     <script type="module">
         import { Transport, ESPLoader } from "https://cdn.jsdelivr.net/npm/esptool-js@0.5.4/+esm";
 
+        const FIRMWARE_VERSION = "V4.1.1";   // przy nowej wersji zmienić razem z przyciskami
         const updateBtn = document.getElementById('updateBtn');
         const installBtn = document.getElementById('installBtn');
         const flashButtons = [updateBtn, installBtn];
@@ -61,6 +65,11 @@
             flashButtons.forEach(button => button.disabled = true);
             consoleDiv.style.display = 'block';
             consoleDiv.innerHTML = "This browser does not support Web Serial. Please open this page in Chrome or Edge on a computer.\n";
+        }
+
+        // Zdarzenie w GoatCounter (np. "flash-update-V4.1.1"); bez skryptu (adblock) po cichu nic nie robi.
+        function countEvent(name) {
+            try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: name, title: name, event: true }); } catch (e) {}
         }
 
         function log(message) {
@@ -132,10 +141,12 @@
                 });
 
                 log("SUCCESS! Firmware written successfully.");
+                countEvent((isFirstInstall ? "flash-first-install-" : "flash-update-") + FIRMWARE_VERSION);
                 log("Please power cycle or replug Barman to start the new version.");
 
             } catch (error) {
                 log("ERROR: " + error.message);
+                countEvent("flash-error");
                 flashButtons.forEach(button => button.disabled = false);
             }
         }
